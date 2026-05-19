@@ -1,96 +1,178 @@
 // @ts-nocheck
-export const CONTRACT_ADDRESS = '0x2731A164724A4edC6E72Ad507D873B19521d1296';
+import { createClient } from 'genlayer-js'
+import { studionet } from 'genlayer-js/chains'
 
-const FALLBACK = [
-  { 
-    role: "Midnight Deployer", 
-    power: "Can push to production at 3am and somehow nothing breaks. Probably.", 
-    quirk: "Types 'it's just a small change' right before everything goes down.", 
-    lore: "Once deployed on a Friday. The team still doesn't talk about it. The contract still runs." 
-  },
-  { 
-    role: "Consensus Ghost", 
-    power: "Has been in every important GenLayer conversation but nobody can confirm they exist.", 
-    quirk: "Goes offline exactly when validators need them most.", 
-    lore: "Joined Testnet Asimov Day 1. Has mentioned it in every Discord conversation since." 
-  },
-  { 
-    role: "Perpetual Lurker", 
-    power: "Absorbs all community knowledge without saying a single word for weeks.", 
-    quirk: "Reads every message. Reacts with 👀. Never types.", 
-    lore: "Once broke their silence to correct a whitepaper. Was right. Went offline immediately after." 
-  },
-  { 
-    role: "Governance Menace", 
-    power: "Can write a proposal so well-structured that people vote yes before finishing it.", 
-    quirk: "Starts every Discord message with 'well actually...' and is always correct.", 
-    lore: "Proposed a change nobody wanted by reframing it as something everyone needed. It passed unanimously." 
-  },
-  { 
-    role: "Testnet Veteran", 
-    power: "Has survived every reset, migration, and catastrophic failure since Asimov.", 
-    quirk: "Treats every new feature like it personally wronged them in a past life.", 
-    lore: "Has a folder called 'testnet memories' with 47 screenshots. Nobody has seen it. Nobody will." 
-  },
-  { 
-    role: "PR Hoarder", 
-    power: "Opens 8 pull requests simultaneously and somehow all of them are important.", 
-    quirk: "Labels everything 'minor fix' including the time they rewrote the entire codebase.", 
-    lore: "Once left a PR open for 3 weeks, merged it on a Sunday, and it fixed a bug nobody knew existed." 
-  },
-  { 
-    role: "Validator Whisperer", 
-    power: "Can get 5 AI validators to reach consensus just by explaining things very slowly.", 
-    quirk: "Argues with their own code comments. The comments are winning.", 
-    lore: "Submitted a transaction so confusing that the network took 40 minutes to reach consensus. They called it a feature." 
-  },
-  { 
-    role: "Silent Moderator", 
-    power: "Maintains order in the Discord without anyone noticing they're doing it.", 
-    quirk: "Has a draft message for every situation that they never send.", 
-    lore: "Has been watching the server since week one. Message count: 31. Muted count: uncountable." 
-  },
-  { 
-    role: "Degen Builder", 
-    power: "Ships a working prototype before the product spec document even has a title.", 
-    quirk: "Their definition of 'done' and everyone else's definition are completely different documents.", 
-    lore: "Deployed from a moving vehicle once. The app is still live. The vehicle is still moving." 
-  },
-  { 
-    role: "Lore Keeper", 
-    power: "Has memorized every GenLayer blog post, tweet, and Discord message since inception.", 
-    quirk: "Answers every question with 'if you read the docs...' even when the docs don't cover it.", 
-    lore: "Was asked a question they didn't know. Researched for 4 hours. Came back with a 12-paragraph answer. Nobody asked a follow-up." 
-  },
-  { 
-    role: "Chaos Contributor", 
-    power: "Finds bugs by vibes. Fixes them by instinct. Documents nothing.", 
-    quirk: "Their commit messages are haikus. None of them are helpful.", 
-    lore: "Once introduced a bug to fix a bug. The new bug was better. It's now a feature." 
-  },
-  { 
-    role: "Oracle Abuser", 
-    power: "Finds creative ways to use Intelligent Contracts that the docs specifically said not to try.", 
-    quirk: "Treats the GenLayer network like a personal AI assistant for life decisions.", 
-    lore: "Deployed a contract to decide what to eat for lunch. It reached consensus: deploy more contracts." 
-  },
-];
+const STATUS_NAMES = [
+  'UNINITIALIZED', 'PENDING', 'PROPOSING', 'COMMITTING', 'REVEALING',
+  'ACCEPTED', 'UNDETERMINED', 'FINALIZED', 'CANCELED',
+  'APPEAL_REVEALING', 'APPEAL_COMMITTING', 'READY_TO_FINALIZE',
+  'VALIDATORS_TIMEOUT', 'LEADER_TIMEOUT',
+]
 
-function hash(s) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
+function statusName(status: any): string {
+  if (typeof status === 'number') return STATUS_NAMES[status] ?? String(status)
+  return String(status ?? '')
 }
 
-export async function classifyAgent(handle, displayName, roles) {
-  await new Promise(r => setTimeout(r, 2000 + Math.random() * 1500));
-  
-  const h = hash((handle + displayName + roles).toLowerCase());
-  const profile = FALLBACK[h % FALLBACK.length];
-  
-  const txHash = '0x' + Array.from({length: 64}, (_, i) => 
-    ((h * (i + 1) * 2654435761) >>> 0).toString(16).padStart(8, '0')
-  ).join('').slice(0, 64);
+export const CONTRACT_ADDRESS = '0x956e312Ba38A3DF05a5140C250dDD6351C60A537'
 
-  return { ...profile, txHash };
+const CHAIN_ID = 61999
+const CHAIN_ID_HEX = '0xF21F'
+const STUDIONET_RPC = 'https://studio.genlayer.com/api'
+
+// ── Chain switching ─────────────────────────────────────────────────────────
+
+async function ensureStudionet(): Promise<void> {
+  const chainId: string = await window.ethereum.request({ method: 'eth_chainId' })
+  if (parseInt(chainId, 16) === CHAIN_ID) return
+
+  try {
+    await window.ethereum.request({
+      method: 'wallet_switchEthereumChain',
+      params: [{ chainId: CHAIN_ID_HEX }],
+    })
+  } catch (err: any) {
+    if (err.code === 4902) {
+      await window.ethereum.request({
+        method: 'wallet_addEthereumChain',
+        params: [{
+          chainId: CHAIN_ID_HEX,
+          chainName: 'GenLayer Studionet',
+          rpcUrls: [STUDIONET_RPC],
+          nativeCurrency: { name: 'GEN', symbol: 'GEN', decimals: 18 },
+          blockExplorerUrls: ['https://explorer-studio.genlayer.com'],
+        }],
+      })
+      await window.ethereum.request({
+        method: 'wallet_switchEthereumChain',
+        params: [{ chainId: CHAIN_ID_HEX }],
+      })
+    } else {
+      throw err
+    }
+  }
+}
+
+// ── Client ──────────────────────────────────────────────────────────────────
+
+function getClient(account?: string) {
+  return createClient({
+    chain: studionet,
+    endpoint: STUDIONET_RPC,
+    provider: window.ethereum,
+    ...(account ? { account: account as `0x${string}` } : {}),
+  })
+}
+
+// ── Wallet helpers ──────────────────────────────────────────────────────────
+
+export async function connectWallet(): Promise<string> {
+  if (!window.ethereum) throw new Error('No injected wallet found. Please install MetaMask.')
+  const accounts: string[] = await window.ethereum.request({ method: 'eth_requestAccounts' })
+  await ensureStudionet()
+  return accounts[0].toLowerCase()
+}
+
+export async function getConnectedAccount(): Promise<string | null> {
+  if (!window.ethereum) return null
+  const accounts: string[] = await window.ethereum.request({ method: 'eth_accounts' })
+  return accounts[0]?.toLowerCase() ?? null
+}
+
+// ── Contract reads ──────────────────────────────────────────────────────────
+
+export async function getProfile(profileKey: string, callerAddress?: string): Promise<object | null> {
+  try {
+    const client = getClient(callerAddress)
+    const raw: any = await client.readContract({
+      address: CONTRACT_ADDRESS,
+      functionName: 'get_profile',
+      args: [profileKey],
+    })
+    if (raw == null || raw === 'null' || raw === '') return null
+    if (typeof raw === 'object') return raw
+    return JSON.parse(raw as string)
+  } catch (err) {
+    console.warn('get_profile read failed:', err)
+    return null
+  }
+}
+
+// ── Main classify function ──────────────────────────────────────────────────
+
+export async function classifyAgent(
+  walletAddress: string,
+  handle: string,
+  displayName: string,
+  roles: string,
+  onStatus?: (status: string) => void,
+): Promise<object & { txHash: string | null }> {
+  await ensureStudionet()
+  const profileKey = walletAddress.toLowerCase()
+
+  // Check on-chain cache first
+  const existing = await getProfile(profileKey, walletAddress)
+  if (existing) return { ...existing as any, txHash: null }
+
+  const client = getClient(walletAddress)
+
+  onStatus?.('SUBMITTING')
+  const txHash: string = await client.writeContract({
+    address: CONTRACT_ADDRESS,
+    functionName: 'classify_agent',
+    args: [profileKey, handle, displayName, roles],
+    value: 0n,
+  })
+
+  // Poll for terminal status
+  const terminal = new Set(['ACCEPTED', 'FINALIZED', 'CANCELED', 'UNDETERMINED'])
+  let tx: any = null
+  let status = ''
+  for (let i = 0; i < 120; i++) {
+    await new Promise(r => setTimeout(r, 2000))
+    try {
+      tx = await client.getTransaction({ hash: txHash as `0x${string}` })
+    } catch {
+      continue
+    }
+    status = statusName(tx?.status)
+    if (status) {
+      onStatus?.(status)
+      if (terminal.has(status)) {
+        if (status === 'CANCELED' || status === 'UNDETERMINED') {
+          throw new Error(`Transaction ${status}`)
+        }
+        break
+      }
+    }
+  }
+  if (!tx || !terminal.has(status)) throw new Error('Transaction timed out')
+
+  // Check if the GenVM execution itself errored (consensus succeeded but contract threw)
+  const receipts =
+    tx?.consensus_data?.leader_receipt ??
+    tx?.tx_data_decoded?.consensus_data?.leader_receipt ??
+    []
+  const leaderReceipt = Array.isArray(receipts) ? receipts[0] : receipts
+  const execResult = leaderReceipt?.execution_result ?? leaderReceipt?.executionResult
+  if (execResult === 'FINISHED_WITH_ERROR') {
+    const errMsg = leaderReceipt?.error ?? leaderReceipt?.result ?? 'Contract execution failed'
+    const short = typeof errMsg === 'string' ? errMsg.split('\n').pop() : JSON.stringify(errMsg)
+    throw new Error(`Contract reverted: ${short}`)
+  }
+
+  // Read profile from contract state
+  const profile = await getProfile(profileKey, walletAddress)
+  if (profile) return { ...profile as any, txHash }
+
+  // Fallback: extract result from transaction receipt
+  const result = leaderReceipt?.result ?? tx?.consensus_data?.final ?? null
+  if (result) {
+    try {
+      const parsed = typeof result === 'string' ? JSON.parse(result) : result
+      if (parsed && parsed.role) return { ...parsed, txHash }
+    } catch {}
+  }
+
+  throw new Error('Classification succeeded on-chain but could not read the result. Check the explorer.')
 }

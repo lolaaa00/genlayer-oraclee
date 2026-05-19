@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { classifyAgent, CONTRACT_ADDRESS } from './genlayer'
+import { useState, useEffect } from 'react'
+import { classifyAgent, connectWallet, getConnectedAccount, CONTRACT_ADDRESS } from './genlayer'
 import './App.css'
 
 const ROLES = [
@@ -45,28 +45,52 @@ export default function App() {
   const [name, setName] = useState('')
   const [selRoles, setSelRoles] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
+  const [txStatus, setTxStatus] = useState('')
   const [card, setCard] = useState<any>(null)
-  const [txHash, setTxHash] = useState('')
+  const [txHash, setTxHash] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [wallet, setWallet] = useState<string | null>(null)
+
+  useEffect(() => {
+    getConnectedAccount().then(addr => { if (addr) setWallet(addr) })
+    window.ethereum?.on('accountsChanged', (accounts: string[]) => {
+      setWallet(accounts[0]?.toLowerCase() ?? null)
+    })
+  }, [])
 
   const toggleRole = (r: string) => {
     setSelRoles(prev => prev.includes(r) ? prev.filter(x => x !== r) : [...prev, r])
   }
 
+  const handleConnect = async () => {
+    try {
+      const addr = await connectWallet()
+      setWallet(addr)
+    } catch (e: any) {
+      setError(e.message || 'Failed to connect wallet')
+    }
+  }
+
   const classify = async () => {
+    if (!wallet) { setError('Please connect your wallet first'); return }
     if (!handle) { setError('Please enter your X handle'); return }
     setError('')
     setLoading(true)
+    setTxStatus('')
     setCard(null)
     try {
       const h = handle.startsWith('@') ? handle : '@' + handle
-      const result = await classifyAgent(h, name || h, selRoles.join(', ') || 'none')
+      const result = await classifyAgent(
+        wallet, h, name || h, selRoles.join(', ') || 'none',
+        (status) => setTxStatus(status),
+      )
       setCard(result)
       setTxHash(result.txHash)
-    } catch (e) {
-      setError('Classification failed. Try again.')
+    } catch (e: any) {
+      setError(e.message || 'Classification failed. Try again.')
     }
     setLoading(false)
+    setTxStatus('')
   }
 
   const level = getLevel(selRoles)
@@ -84,6 +108,20 @@ export default function App() {
             You have been<br />classified.
           </h1>
           <p style={{ color: '#7B8BB8', fontSize: 14 }}>The Oracle evaluates your presence on GenLayer. Results are final.</p>
+        </div>
+
+        {/* Wallet */}
+        <div style={{ textAlign: 'center', marginBottom: '1rem' }}>
+          {wallet ? (
+            <p style={{ fontSize: 12, fontFamily: 'monospace', color: '#22D3EE', margin: 0 }}>
+              {wallet.slice(0, 6)}...{wallet.slice(-4)}
+            </p>
+          ) : (
+            <button onClick={handleConnect}
+              style={{ padding: '10px 24px', borderRadius: 100, background: 'transparent', color: '#22D3EE', border: '1px solid #22D3EE', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
+              Connect Wallet
+            </button>
+          )}
         </div>
 
         {/* Form */}
@@ -114,8 +152,17 @@ export default function App() {
 
             <button onClick={classify} disabled={loading}
               style={{ width: '100%', padding: '14px', borderRadius: 100, background: '#22D3EE', color: '#06091F', border: 'none', fontSize: 15, fontWeight: 800, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
-              {loading ? 'Consulting the Oracle...' : 'Consult the Oracle'}
+              {loading
+                ? txStatus
+                  ? `Validators: ${String(txStatus).toLowerCase()}...`
+                  : 'Submitting to GenLayer...'
+                : 'Consult the Oracle'}
             </button>
+            {loading && (
+              <p style={{ textAlign: 'center', fontSize: 11, color: '#3A4468', marginTop: 6, fontFamily: 'monospace' }}>
+                AI validators are reaching consensus — this takes 1–3 min
+              </p>
+            )}
             <p style={{ textAlign: 'center', fontSize: 11, color: '#3A4468', marginTop: 8, fontFamily: 'monospace' }}>Powered by GenLayer Intelligent Contracts</p>
           </div>
         )}
@@ -185,7 +232,10 @@ export default function App() {
             {txHash && (
               <div style={{ background: '#0B1235', border: '1px solid rgba(34,211,238,0.1)', borderRadius: 12, padding: '10px 14px', marginBottom: 12 }}>
                 <p style={{ fontSize: 10, fontFamily: 'monospace', color: '#22D3EE', marginBottom: 4, letterSpacing: '0.1em' }}>ON-CHAIN TRANSACTION</p>
-                <p style={{ fontSize: 11, fontFamily: 'monospace', color: '#7B8BB8', margin: 0, wordBreak: 'break-all' }}>{txHash}</p>
+                <a href={`https://explorer-studio.genlayer.com/tx/${txHash}`} target="_blank" rel="noreferrer"
+                  style={{ fontSize: 11, fontFamily: 'monospace', color: '#7B8BB8', wordBreak: 'break-all', textDecoration: 'none' }}>
+                  {txHash}
+                </a>
               </div>
             )}
 
