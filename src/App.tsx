@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { toPng } from 'html-to-image'
 import { classifyAgent, connectWallet, getConnectedAccount, CONTRACT_ADDRESS } from './genlayer'
 import './App.css'
 
@@ -50,6 +51,8 @@ export default function App() {
   const [txHash, setTxHash] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [wallet, setWallet] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [downloading, setDownloading] = useState(false)
 
   useEffect(() => {
     getConnectedAccount().then(addr => { if (addr) setWallet(addr) })
@@ -69,6 +72,63 @@ export default function App() {
     } catch (e: any) {
       setError(e.message || 'Failed to connect wallet')
     }
+  }
+
+  // 1x1 transparent PNG used when an image fails to load (CORS, 404, etc.)
+  const IMG_PLACEHOLDER = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+
+  const renderCard = async () => {
+    const node = document.getElementById('agent-card')
+    if (!node) throw new Error('Card element not found in DOM')
+    return toPng(node, {
+      cacheBust: true,
+      pixelRatio: 2,
+      backgroundColor: '#06091F',
+      imagePlaceholder: IMG_PLACEHOLDER,
+      fetchRequestInit: { mode: 'cors', cache: 'no-cache' },
+      skipFonts: true,
+    })
+  }
+
+  const handleCopy = async () => {
+    setError('')
+    try {
+      const dataUrl = await renderCard()
+      const blob = await (await fetch(dataUrl)).blob()
+      await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })])
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch (e: any) {
+      console.error('Copy card failed:', e)
+      setError('Copy as image failed (' + (e?.message || 'unknown') + '). Copying text instead.')
+      try {
+        const text = `GenLayer Oracle Classification\n\nRole: ${card.role}\nLevel: ${level.title}\nPower: ${card.power}\nQuirk: ${card.quirk}\nLore: ${card.lore}`
+        await navigator.clipboard.writeText(text)
+        setCopied(true)
+        setTimeout(() => setCopied(false), 2000)
+      } catch (e2: any) {
+        setError('Copy failed entirely: ' + (e2?.message || 'unknown'))
+      }
+    }
+  }
+
+  const handleDownload = async () => {
+    setError('')
+    setDownloading(true)
+    try {
+      const dataUrl = await renderCard()
+      const link = document.createElement('a')
+      const safeHandle = handle.replace(/^@/, '').replace(/[^a-z0-9_-]/gi, '_') || 'oracle'
+      link.download = `genlayer-oracle-${safeHandle}.png`
+      link.href = dataUrl
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+    } catch (e: any) {
+      console.error('Download card failed:', e)
+      setError('Download failed: ' + (e?.message || 'unknown error'))
+    }
+    setDownloading(false)
   }
 
   const classify = async () => {
@@ -179,9 +239,28 @@ export default function App() {
 
               {/* identity */}
               <div style={{ textAlign: 'center', marginBottom: '1.25rem', marginTop: 8 }}>
-                <img src={`https://unavatar.io/twitter/${handle.replace('@', '')}`}
-                  onError={e => { (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(name || handle)}&background=${level.c.replace('#', '')}&color=fff&size=128` }}
-                  style={{ width: 90, height: 90, borderRadius: '50%', border: `3px solid ${level.c}`, objectFit: 'cover', marginBottom: 12 }} />
+                {(() => {
+                  const cleanHandle = handle.replace('@', '')
+                  const sources = [
+                    `https://unavatar.io/x/${cleanHandle}?fallback=false`,
+                    `https://unavatar.io/twitter/${cleanHandle}?fallback=false`,
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(name || cleanHandle)}&background=${level.c.replace('#', '')}&color=fff&size=128`,
+                  ]
+                  return (
+                    <img src={sources[0]}
+                      crossOrigin="anonymous"
+                      data-idx="0"
+                      onError={e => {
+                        const img = e.currentTarget
+                        const next = Number(img.dataset.idx) + 1
+                        if (next < sources.length) {
+                          img.dataset.idx = String(next)
+                          img.src = sources[next]
+                        }
+                      }}
+                      style={{ width: 90, height: 90, borderRadius: '50%', border: `3px solid ${level.c}`, objectFit: 'cover', marginBottom: 12 }} />
+                  )
+                })()}
                 <p style={{ fontSize: 22, fontWeight: 800, margin: '0 0 4px', color: '#F0F4FF' }}>{name || handle}</p>
                 <p style={{ fontSize: 13, fontFamily: 'monospace', color: level.c, margin: '0 0 10px' }}>{handle.startsWith('@') ? handle : '@' + handle}</p>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginBottom: 4 }}>
@@ -239,10 +318,24 @@ export default function App() {
               </div>
             )}
 
+            {error && (
+              <div style={{ background: '#FF6B9D11', border: '1px solid #FF6B9D44', borderRadius: 12, padding: '10px 14px', marginBottom: 10 }}>
+                <p style={{ fontSize: 12, color: '#FF6B9D', margin: 0, fontFamily: 'monospace', wordBreak: 'break-word' }}>{error}</p>
+              </div>
+            )}
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
               <button onClick={() => { const t = `The GenLayer Oracle just classified me as:\n\n"${card.role}"\nLevel: ${level.title}\n\nQuirk: ${card.quirk}\n\nGet yours → genlayer-oracle.vercel.app\n@genlayer #GenLayer`; window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(t), '_blank') }}
                 style={{ padding: '12px', borderRadius: 100, background: level.c, color: '#06091F', border: 'none', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>
                 Post on X
+              </button>
+              <button onClick={handleDownload} disabled={downloading}
+                style={{ padding: '12px', borderRadius: 100, background: '#22D3EE22', color: '#22D3EE', border: '1px solid #22D3EE55', fontSize: 14, fontWeight: 700, cursor: downloading ? 'not-allowed' : 'pointer', opacity: downloading ? 0.6 : 1 }}>
+                {downloading ? 'Saving...' : 'Download'}
+              </button>
+              <button onClick={handleCopy}
+                style={{ padding: '12px', borderRadius: 100, background: copied ? '#4ade8022' : 'rgba(255,255,255,0.04)', color: copied ? '#4ade80' : '#F0F4FF', border: `1px solid ${copied ? '#4ade8055' : 'rgba(255,255,255,0.1)'}`, fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s' }}>
+                {copied ? 'Copied!' : 'Copy Card'}
               </button>
               <button onClick={() => { setCard(null); setHandle(''); setName(''); setSelRoles([]); setTxHash('') }}
                 style={{ padding: '12px', borderRadius: 100, background: 'transparent', color: '#7B8BB8', border: '1px solid rgba(255,255,255,0.1)', fontSize: 14, cursor: 'pointer' }}>
