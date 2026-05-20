@@ -4,7 +4,7 @@ A community identity tool where GenLayer's Intelligent Contract uses AI consensu
 
 ## Live App
 
-https://genlayer-oracle.vercel.app/
+https://genlayer-oracle-omega.vercel.app/
 
 ## How GenLayer powers the core mechanic
 
