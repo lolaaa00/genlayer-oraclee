@@ -11,10 +11,10 @@ const STATUS_NAMES = [
 
 function statusName(status: any): string {
   if (typeof status === 'number') return STATUS_NAMES[status] ?? String(status)
-  return String(status ?? '')
+  return String(status ?? '').toUpperCase()
 }
 
-export const CONTRACT_ADDRESS = '0x956e312Ba38A3DF05a5140C250dDD6351C60A537'
+export const CONTRACT_ADDRESS = '0x3f548893C44d0615A48752445D67cBc71e338580'
 
 const CHAIN_ID = 61999
 const CHAIN_ID_HEX = '0xF21F'
@@ -82,8 +82,10 @@ export async function getConnectedAccount(): Promise<string | null> {
 // ── Contract reads ──────────────────────────────────────────────────────────
 
 export async function getProfile(profileKey: string, callerAddress?: string): Promise<object | null> {
+  // readContract requires an account on the Studionet RPC — use connected wallet or fallback
+  const account = callerAddress ?? (await getConnectedAccount()) ?? undefined
+  const client = getClient(account)
   try {
-    const client = getClient(callerAddress)
     const raw: any = await client.readContract({
       address: CONTRACT_ADDRESS,
       functionName: 'get_profile',
@@ -92,8 +94,7 @@ export async function getProfile(profileKey: string, callerAddress?: string): Pr
     if (raw == null || raw === 'null' || raw === '') return null
     if (typeof raw === 'object') return raw
     return JSON.parse(raw as string)
-  } catch (err) {
-    console.warn('get_profile read failed:', err)
+  } catch {
     return null
   }
 }
@@ -140,7 +141,7 @@ export async function classifyAgent(
       onStatus?.(status)
       if (terminal.has(status)) {
         if (status === 'CANCELED' || status === 'UNDETERMINED') {
-          throw new Error(`Transaction ${status}`)
+          throw new Error(`Transaction ${status.toLowerCase()}`)
         }
         break
       }
@@ -148,31 +149,25 @@ export async function classifyAgent(
   }
   if (!tx || !terminal.has(status)) throw new Error('Transaction timed out')
 
-  // Check if the GenVM execution itself errored (consensus succeeded but contract threw)
+  // Check if GenVM execution errored (consensus accepted but contract threw)
   const receipts =
     tx?.consensus_data?.leader_receipt ??
     tx?.tx_data_decoded?.consensus_data?.leader_receipt ??
     []
   const leaderReceipt = Array.isArray(receipts) ? receipts[0] : receipts
-  const execResult = leaderReceipt?.execution_result ?? leaderReceipt?.executionResult
-  if (execResult === 'FINISHED_WITH_ERROR') {
+  const execResult = (leaderReceipt?.execution_result ?? leaderReceipt?.executionResult ?? '').toUpperCase()
+  if (execResult === 'ERROR' || execResult === 'FINISHED_WITH_ERROR') {
     const errMsg = leaderReceipt?.error ?? leaderReceipt?.result ?? 'Contract execution failed'
-    const short = typeof errMsg === 'string' ? errMsg.split('\n').pop() : JSON.stringify(errMsg)
-    throw new Error(`Contract reverted: ${short}`)
+    const detail = typeof errMsg === 'string' ? errMsg.split('\n').pop()?.trim() : JSON.stringify(errMsg)
+    throw new Error(`Contract error: ${detail || 'unknown'}`)
   }
 
-  // Read profile from contract state
-  const profile = await getProfile(profileKey, walletAddress)
-  if (profile) return { ...profile as any, txHash }
-
-  // Fallback: extract result from transaction receipt
-  const result = leaderReceipt?.result ?? tx?.consensus_data?.final ?? null
-  if (result) {
-    try {
-      const parsed = typeof result === 'string' ? JSON.parse(result) : result
-      if (parsed && parsed.role) return { ...parsed, txHash }
-    } catch {}
+  // Read profile — poll a few times since state may lag behind tx finalization
+  for (let i = 0; i < 6; i++) {
+    const profile = await getProfile(profileKey, walletAddress)
+    if (profile) return { ...profile as any, txHash }
+    await new Promise(r => setTimeout(r, 3000))
   }
 
-  throw new Error('Classification succeeded on-chain but could not read the result. Check the explorer.')
+  throw new Error('Transaction finalized but profile could not be read. Check the explorer.')
 }
