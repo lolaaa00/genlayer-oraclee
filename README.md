@@ -18,7 +18,7 @@ https://genlayer-oracle-omega.vercel.app/
 ## GenLayer Integration
 
 **Contract file:** `oracle_agent.py`
-**Contract address:** `0x3f548893C44d0615A48752445D67cBc71e338580`
+**Contract address:** `0x9Bad119efc8E897bF6aDf36C4cd02584e604636A`
 **Network:** Studionet
 **SDK:** genlayer-js
 

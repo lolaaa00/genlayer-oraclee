@@ -14,7 +14,7 @@ function statusName(status: any): string {
   return String(status ?? '').toUpperCase()
 }
 
-export const CONTRACT_ADDRESS = '0x3f548893C44d0615A48752445D67cBc71e338580'
+export const CONTRACT_ADDRESS = '0x9Bad119efc8E897bF6aDf36C4cd02584e604636A'
 
 const CHAIN_ID = 61999
 const CHAIN_ID_HEX = '0xF21F'
