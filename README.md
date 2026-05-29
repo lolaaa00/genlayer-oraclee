@@ -18,8 +18,8 @@ https://genlayer-oracle-omega.vercel.app/
 ## GenLayer Integration
 
 **Contract file:** `oracle_agent.py`
-**Contract address:** `0x2731A164724A4edC6E72Ad507D873B19521d1296`
-**Network:** Bradbury Testnet
+**Contract address:** `0x3f548893C44d0615A48752445D67cBc71e338580`
+**Network:** Studionet
 **SDK:** genlayer-js
 
 ## Tech Stack
@@ -38,5 +38,5 @@ npm run dev
 
 ## Contract deployment
 
-The Intelligent Contract is deployed on GenLayer Studio (Bradbury Testnet).
+The Intelligent Contract is deployed on GenLayer Studio (Studionet).
 Source: `oracle_agent.py`
