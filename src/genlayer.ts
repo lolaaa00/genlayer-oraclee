@@ -14,11 +14,11 @@ function statusName(status: any): string {
   return String(status ?? '').toUpperCase()
 }
 
-export const CONTRACT_ADDRESS = '0x9Bad119efc8E897bF6aDf36C4cd02584e604636A'
+export const CONTRACT_ADDRESS = import.meta.env.VITE_CONTRACT_ADDRESS as string
 
-const CHAIN_ID = 61999
-const CHAIN_ID_HEX = '0xF21F'
-const STUDIONET_RPC = 'https://studio.genlayer.com/api'
+const CHAIN_ID = Number(import.meta.env.VITE_CHAIN_ID ?? 61999)
+const CHAIN_ID_HEX = '0x' + CHAIN_ID.toString(16).toUpperCase()
+const STUDIONET_RPC = import.meta.env.VITE_STUDIONET_RPC as string
 
 // ── Chain switching ─────────────────────────────────────────────────────────
 
