@@ -1,28 +1,29 @@
 # GenLayer Oracle — AI Agent Classification System
 
-A community identity tool where GenLayer's Intelligent Contract uses AI consensus to classify GenLayer community members and assign them unique, meme-worthy oracle profiles stored on-chain.
+> An on-chain community identity tool powered by GenLayer Intelligent Contracts. AI validators reach consensus to classify GenLayer community members and mint them a unique oracle profile — stored permanently on-chain.
 
-## Live App
+## 🔗 Live App
 
-🔗 https://genlayer-oracle-omega.vercel.app/
-
----
-
-## What it does
-
-The Oracle takes your X handle, display name, and Discord roles and runs them through a GenLayer Intelligent Contract. 5 AI validators reach consensus and assign you a unique oracle identity — a role, a power, a quirk, and a lore entry — all stored permanently on-chain.
+**https://genlayer-oracle-omega.vercel.app/**
 
 ---
 
-## How GenLayer powers the core mechanic
+## What It Does
 
-1. User connects their wallet and enters their X handle, display name and Discord roles
-2. The frontend calls `classify_agent()` on the deployed Intelligent Contract
-3. 5 AI validators reach consensus using `gl.eq_principle.prompt_comparative()`
-4. The Oracle assigns a unique role, power, quirk and lore entry
-5. The result is stored on-chain and can be read back at any time
-6. The real transaction hash is shown on the card
-7. User shares their oracle card on X
+Users connect their wallet, enter their X (Twitter) handle, display name, and Discord roles. The app calls a GenLayer Intelligent Contract which spins up 5 AI validators that independently generate and reach consensus on a unique oracle identity — a role, a power, a quirk, and a lore entry. The result is stored on-chain and tied to the user's wallet address forever.
+
+---
+
+## How GenLayer Powers the Core Mechanic
+
+1. User connects wallet and enters their X handle, display name, and Discord roles
+2. Frontend calls `classify_agent()` on the deployed Intelligent Contract
+3. 5 AI validators independently run the classification prompt via `gl.nondet.exec_prompt()`
+4. Validators reach consensus using `gl.eq_principle.prompt_comparative()`
+5. The oracle profile (role, power, quirk, lore) is stored on-chain in a `TreeMap`
+6. The profile is permanently readable via `get_profile()` — no re-classification needed
+7. The real transaction hash is displayed on the card
+8. User shares their oracle card on X
 
 ---
 
@@ -30,9 +31,11 @@ The Oracle takes your X handle, display name, and Discord roles and runs them th
 
 | | |
 |---|---|
-| **Contract file** | `oracle_agent.py` (v0.2.17) |
-| **Contract address** | `0xC2c303737f3bf1CB7696079f17E4420170234B58` |
+| **Contract file** | [`oracle_agent.py`](./oracle_agent.py) |
+| **Contract version** | v0.2.17 |
+| **Contract address** | [`0xC2c303737f3bf1CB7696079f17E4420170234B58`](https://explorer-studio.genlayer.com/address/0xC2c303737f3bf1CB7696079f17E4420170234B58) |
 | **Network** | GenLayer Studionet |
+| **Explorer** | https://explorer-studio.genlayer.com |
 | **SDK** | genlayer-js v1.1.8 |
 | **py-genlayer** | `1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6` |
 
@@ -40,16 +43,22 @@ The Oracle takes your X handle, display name, and Discord roles and runs them th
 
 ## Tech Stack
 
-- **Frontend:** React + TypeScript + Vite
-- **Intelligent Contract:** Python (GenLayer)
-- **Blockchain SDK:** genlayer-js
-- **Hosting:** Vercel
+| Layer | Technology |
+|---|---|
+| Frontend | React + TypeScript + Vite |
+| Intelligent Contract | Python (GenLayer) |
+| Blockchain SDK | genlayer-js |
+| Consensus mechanism | `gl.eq_principle.prompt_comparative()` |
+| On-chain storage | `TreeMap[str, str]` |
+| Hosting | Vercel |
 
 ---
 
-## Run locally
+## Run Locally
 
 ```bash
+git clone https://github.com/lolaaa00/genlayer-oracle.git
+cd genlayer-oracle
 cp .env.example .env
 npm install
 npm run dev
@@ -59,21 +68,22 @@ npm run dev
 
 ## Environment Variables
 
-| Variable | Description |
+| Variable | Value |
 |---|---|
-| `VITE_CONTRACT_ADDRESS` | Deployed Intelligent Contract address |
-| `VITE_STUDIONET_RPC` | GenLayer Studionet RPC endpoint |
-| `VITE_CHAIN_ID` | Chain ID (61999 for Studionet) |
+| `VITE_CONTRACT_ADDRESS` | `0xC2c303737f3bf1CB7696079f17E4420170234B58` |
+| `VITE_STUDIONET_RPC` | `https://studio.genlayer.com/api` |
+| `VITE_CHAIN_ID` | `61999` |
 
 ---
 
-## Contract deployment
+## Contract Deployment
 
-The Intelligent Contract is deployed on GenLayer Studio (Studionet).
+The Intelligent Contract is deployed on GenLayer Studionet via GenLayer Studio.
+
 To redeploy:
 
 ```bash
 PRIVATE_KEY=0x<your_private_key> node deploy.mjs
 ```
 
-Source: `oracle_agent.py`
+Contract source: [`oracle_agent.py`](./oracle_agent.py)
