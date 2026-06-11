@@ -57,7 +57,7 @@ Users connect their wallet, enter their X (Twitter) handle, display name, and Di
 ## Run Locally
 
 ```bash
-git clone https://github.com/lolaaa00/genlayer-oracle.git
+git clone https://github.com/lolaaa00/genlayer-oraclee.git
 cd genlayer-oracle
 cp .env.example .env
 npm install
