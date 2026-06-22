@@ -41,6 +41,17 @@ Users connect their wallet, enter their X (Twitter) handle, display name, and Di
 
 ---
 
+## Error Handling and Robustness
+
+The contract (v0.2.18) includes defensive parsing to prevent validator crashes:
+
+- **Safe JSON parsing** - All AI model output is parsed through `_safe_parse_profile()`, which wraps `json.loads()` in try/except. If the model returns conversational text instead of JSON, the contract falls back to a deterministic placeholder profile instead of raising `JSONDecodeError` and crashing the validator node.
+- **JSON extraction from noisy output** - `_extract_json_object()` strips code fences and extracts the first `{...}` block using regex, so even if the AI wraps JSON in markdown or conversational text, parsing still succeeds.
+- **Consensus output safety** - The output from `gl.eq_principle.prompt_comparative()` is also parsed through the same safe parser, so malformed consensus output cannot crash the contract.
+- **Correct u64 typing** - `total_classifications` is initialized with `u64(0)` and incremented with `u64(1)`, matching the declared `u64` storage type.
+
+---
+
 ## Tech Stack
 
 | Layer | Technology |
