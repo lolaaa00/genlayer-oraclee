@@ -1,6 +1,6 @@
-# GenLayer Oracle — AI Agent Classification System
+# GenLayer Oracle - AI Agent Classification System
 
-> An on-chain community identity tool powered by GenLayer Intelligent Contracts. AI validators reach consensus to classify GenLayer community members and mint them a unique oracle profile — stored permanently on-chain.
+> An on-chain community identity tool powered by GenLayer Intelligent Contracts. AI validators reach consensus to classify GenLayer community members and mint them a unique oracle profile - stored permanently on-chain.
 
 ## 🔗 Live App
 
@@ -10,7 +10,7 @@
 
 ## What It Does
 
-Users connect their wallet, enter their X (Twitter) handle, display name, and Discord roles. The app calls a GenLayer Intelligent Contract which spins up 5 AI validators that independently generate and reach consensus on a unique oracle identity — a role, a power, a quirk, and a lore entry. The result is stored on-chain and tied to the user's wallet address forever.
+Users connect their wallet, enter their X (Twitter) handle, display name, and Discord roles. The app calls a GenLayer Intelligent Contract which spins up 5 AI validators that independently generate and reach consensus on a unique oracle identity - a role, a power, a quirk, and a lore entry. The result is stored on-chain and tied to the user's wallet address forever.
 
 ---
 
@@ -21,7 +21,7 @@ Users connect their wallet, enter their X (Twitter) handle, display name, and Di
 3. 5 AI validators independently run the classification prompt via `gl.nondet.exec_prompt()`
 4. Validators reach consensus using `gl.eq_principle.prompt_comparative()`
 5. The oracle profile (role, power, quirk, lore) is stored on-chain in a `TreeMap`
-6. The profile is permanently readable via `get_profile()` — no re-classification needed
+6. The profile is permanently readable via `get_profile()` - no re-classification needed
 7. The real transaction hash is displayed on the card
 8. User shares their oracle card on X
 
@@ -58,7 +58,7 @@ Users connect their wallet, enter their X (Twitter) handle, display name, and Di
 
 ```bash
 git clone https://github.com/lolaaa00/genlayer-oraclee.git
-cd genlayer-oracle
+cd genlayer-oraclee
 cp .env.example .env
 npm install
 npm run dev
