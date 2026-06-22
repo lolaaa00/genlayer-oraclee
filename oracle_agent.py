@@ -1,8 +1,42 @@
-# v0.2.17
+# v0.2.18
 # { "Depends": "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6" }
 
 from genlayer import *
 import json
+import re
+
+
+def _extract_json_object(text: str) -> str:
+    """
+    Best-effort extraction of a JSON object from arbitrary model output.
+    Strips code fences and grabs the first {...} block so conversational
+    wrapper text around the JSON doesn't break parsing.
+    """
+    text = text.replace("```json", "").replace("```", "").strip()
+    match = re.search(r"\{.*\}", text, re.DOTALL)
+    return match.group(0) if match else text
+
+
+def _safe_parse_profile(text: str) -> dict:
+    """
+    Parses model output into the expected profile shape.
+    Never raises — falls back to a deterministic placeholder profile
+    so a malformed AI response can't crash validator execution.
+    """
+    try:
+        candidate = _extract_json_object(text)
+        parsed = json.loads(candidate)
+        if not isinstance(parsed, dict):
+            raise ValueError("not a JSON object")
+    except (json.JSONDecodeError, ValueError, TypeError):
+        parsed = {}
+
+    return {
+        "role": str(parsed.get("role") or "Unclassified Entity"),
+        "power": str(parsed.get("power") or "Power not determined by the Oracle."),
+        "quirk": str(parsed.get("quirk") or "Refuses to reveal its quirk."),
+        "lore": str(parsed.get("lore") or "This entity's lore is still being written."),
+    }
 
 
 class OracleAgent(gl.Contract):
@@ -24,7 +58,7 @@ class OracleAgent(gl.Contract):
     profiles: TreeMap[str, str]
 
     def __init__(self):
-        self.total_classifications = 0
+        self.total_classifications = u64(0)
 
     @gl.public.view
     def get_stats(self) -> dict:
@@ -99,17 +133,7 @@ class OracleAgent(gl.Contract):
             )
 
             result = gl.nondet.exec_prompt(prompt)
-            result = result.replace("```json", "").replace("```", "").strip()
-
-            parsed = json.loads(result)
-
-            cleaned = {
-                "role": str(parsed.get("role", "")),
-                "power": str(parsed.get("power", "")),
-                "quirk": str(parsed.get("quirk", "")),
-                "lore": str(parsed.get("lore", ""))
-            }
-
+            cleaned = _safe_parse_profile(result)
             return json.dumps(cleaned, sort_keys=True)
 
         raw = gl.eq_principle.prompt_comparative(
@@ -118,7 +142,7 @@ class OracleAgent(gl.Contract):
             "and describe the same community member with similar themes — exact wording may differ.",
         )
 
-        parsed = json.loads(raw)
+        parsed = _safe_parse_profile(raw)
 
         final_profile = {
             "profile_key": profile_key,
@@ -134,6 +158,6 @@ class OracleAgent(gl.Contract):
         stored = json.dumps(final_profile, sort_keys=True)
 
         self.profiles[profile_key] = stored
-        self.total_classifications += 1
+        self.total_classifications += u64(1)
 
         return stored

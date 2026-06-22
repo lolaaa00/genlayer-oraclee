@@ -32,8 +32,8 @@ Users connect their wallet, enter their X (Twitter) handle, display name, and Di
 | | |
 |---|---|
 | **Contract file** | [`oracle_agent.py`](./oracle_agent.py) |
-| **Contract version** | v0.2.17 |
-| **Contract address** | [`0xC2c303737f3bf1CB7696079f17E4420170234B58`](https://explorer-studio.genlayer.com/address/0xC2c303737f3bf1CB7696079f17E4420170234B58) |
+| **Contract version** | v0.2.18 |
+| **Contract address** | [`0x517a0baFa22496d421CF20AB7aA06c6D3e5D5834`](https://explorer-studio.genlayer.com/address/0x517a0baFa22496d421CF20AB7aA06c6D3e5D5834) |
 | **Network** | GenLayer Studionet |
 | **Explorer** | https://explorer-studio.genlayer.com |
 | **SDK** | genlayer-js v1.1.8 |
@@ -70,7 +70,7 @@ npm run dev
 
 | Variable | Value |
 |---|---|
-| `VITE_CONTRACT_ADDRESS` | `0xC2c303737f3bf1CB7696079f17E4420170234B58` |
+| `VITE_CONTRACT_ADDRESS` | `0x517a0baFa22496d421CF20AB7aA06c6D3e5D5834` |
 | `VITE_STUDIONET_RPC` | `https://studio.genlayer.com/api` |
 | `VITE_CHAIN_ID` | `61999` |
 
